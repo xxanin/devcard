@@ -12,11 +12,12 @@ import { blipTransform, conePath, RADAR_RADIUS } from "../utils/radar";
 import { decodeText, typeOn } from "../utils/scramble";
 import { setSfx, sfx, sfxEnabled } from "../utils/sfx";
 import { hudMode, isTravelling, proximity, signalStrength } from "../utils/signal";
-import { brief, frequency, targetName } from "../utils/targets";
+import { brief, FREE_TUNE_STEP, frequency, MAX_FREQUENCY, MIN_FREQUENCY, targetName } from "../utils/targets";
 import { BlipShape } from "./blip-shape";
 import { useGpuName } from "./use-gpu-name";
 import { useDragTune } from "./use-drag-tune";
 import { useHudClock } from "./use-hud-clock";
+import { useWheelTune } from "./use-wheel-tune";
 import { usePointerEnergy } from "./use-pointer-energy";
 
 export type HudFrame = { telemetry: Telemetry; blip(i: number): Blip };
@@ -45,10 +46,7 @@ const HOT_WARP = 0.75;
 const LIGHT_SPEED = 300;
 const CONE_EPSILON = 0.002;
 const HOT_BLIP = 4;
-const FREE_TUNE_STEP = 0.01;
 const FREE_TUNE_SETTLED = 330;
-const MIN_FREQUENCY = 139;
-const MAX_FREQUENCY = 143;
 const SECRET_TOLERANCE = 0.005;
 const CALL_DELAY = 450;
 const RADAR_RINGS = [0.25, 0.5, 0.75, 1];
@@ -76,7 +74,7 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
   const target = useRef<HTMLElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
   const freq = useRef<HTMLElement>(null);
-  const dragTune = useDragTune((steps) => (ref as { current: HudApi | null }).current?.freeTune(steps * FREE_TUNE_STEP));
+  const dial = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLElement>(null);
   const eta = useRef<HTMLElement>(null);
   const drive = useRef<HTMLElement>(null);
@@ -112,6 +110,20 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
     calledAt: -1,
   });
 
+  const freeTune = (value: number, absolute?: boolean) => {
+    const st = state.current;
+    const now = performance.now();
+    const wanted = absolute ? value : st.to + value;
+    const tuned = Math.min(Math.max(Math.round(wanted * 100) / 100, MIN_FREQUENCY), MAX_FREQUENCY);
+    const onSecret = Math.abs(tuned - call.frequency) < SECRET_TOLERANCE;
+    Object.assign(st, { scanning: true, from: st.to, to: tuned, dialAt: now - FREE_TUNE_SETTLED, text: onSecret ? "?????" : "NO CARRIER", textAt: now });
+    if (!onSecret) Object.assign(st, { msg: `Scanning ${tuned.toFixed(2)} · no carrier`, msgAt: now - TYPE_DELAY });
+    sfx.type();
+  };
+
+  const tuneBySteps = (steps: number) => freeTune(steps * FREE_TUNE_STEP);
+  const dragTune = useDragTune(tuneBySteps);
+  useWheelTune(dial, tuneBySteps);
   useHudClock({ clock, view, uptime });
   useGpuName(gpu);
   usePointerEnergy(state);
@@ -207,16 +219,7 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
       Object.assign(st, { scanning: false, link, text: targetName(link, moon), textAt: now, from: shown, to: frequency(link, moon), dialAt: now });
     },
 
-    freeTune(value, absolute) {
-      const st = state.current;
-      const now = performance.now();
-      const wanted = absolute ? value : st.to + value;
-      const tuned = Math.min(Math.max(Math.round(wanted * 100) / 100, MIN_FREQUENCY), MAX_FREQUENCY);
-      const onSecret = Math.abs(tuned - call.frequency) < SECRET_TOLERANCE;
-      Object.assign(st, { scanning: true, from: st.to, to: tuned, dialAt: now - FREE_TUNE_SETTLED, text: onSecret ? "?????" : "NO CARRIER", textAt: now });
-      if (!onSecret) Object.assign(st, { msg: `Scanning ${tuned.toFixed(2)} · no carrier`, msgAt: now - TYPE_DELAY });
-      sfx.type();
-    },
+    freeTune,
 
     ping,
 
@@ -257,11 +260,8 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
           <div
             className="freq"
             title="Scroll, drag or Shift + ←/→ to tune"
+            ref={dial}
             {...dragTune}
-            onWheel={(e) => {
-              e.preventDefault();
-              (ref as { current: HudApi | null }).current?.freeTune(e.deltaY < 0 ? FREE_TUNE_STEP : -FREE_TUNE_STEP);
-            }}
           >
             <span className="ghost">888.88</span>
             <span ref={freq}>000.00</span>

@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "npm run wasm && next build",
     "preview": "python3 -m http.server 3000 -d out",
-    "deploy": "npm run build && npx --yes wrangler pages deploy out --project-name devcard --branch main"
+    "deploy": "npm run build && npx --yes wrangler@4.173.1 pages deploy out --project-name devcard --branch main"
   },
   "dependencies": {
     "next": "^16.5.1",

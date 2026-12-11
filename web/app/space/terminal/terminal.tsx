@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type AnimationEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { prefersReducedMotion } from "../utils/reduced-motion";
 import { sfx } from "../utils/sfx";
 import { COMMANDS, destinations, runCommand, type Line, type TerminalApi } from "./commands";
 import { complete, deleteWordBefore } from "./line-edit";
 
 const MAX_LINES = 120;
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PROMPT = "operator@devcard:~$";
 const GREETING: Line[] = [
   { kind: "ok", text: "DEVCARD TERMINAL v1.0 · secure shell to operator node" },
@@ -35,7 +35,7 @@ export function Terminal({ api, onClose }: Props) {
   }, [lines]);
 
   const close = () => {
-    if (matchMedia(REDUCED_MOTION).matches) onClose();
+    if (prefersReducedMotion()) onClose();
     else setClosing(true);
   };
 

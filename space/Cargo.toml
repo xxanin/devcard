@@ -28,6 +28,7 @@ features = [
   "GpuRenderPassColorAttachment", "GpuLoadOp", "GpuStoreOp",
   "GpuTexture", "GpuTextureDescriptor", "GpuTextureView",
   "GpuSampler", "GpuSamplerDescriptor", "GpuFilterMode", "GpuAddressMode",
+  "GpuUncapturedErrorEvent", "GpuError", "GpuDeviceLostInfo", "console",
 ]
 
 [profile.release]

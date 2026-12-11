@@ -1,7 +1,9 @@
 @group(0) @binding(1) var hdr: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var bloom: texture_2d<f32>;
 
 const BLUR_TAPS: i32 = 8;
+const BLOOM_STRENGTH: f32 = 0.5;
 
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
   return vec4f(fullscreen(vi), 0.0, 1.0);
@@ -68,7 +70,8 @@ fn ray_of(ndc: vec2f) -> vec3f {
   let shift = clamp(log2(dop), -1.5, 1.5);
   let tint = mix(vec3f(1.0), select(vec3f(1.5, 0.62, 0.32), vec3f(0.5, 0.78, 1.6), shift > 0.0), min(abs(shift), 1.0) * beta);
   c *= tint * clamp(pow(dop, 1.4), 0.45, 3.0) * seen;
-  c = aces(c * F.exposure);
+  let glow = textureSampleLevel(bloom, samp, uv, 0.0).rgb * BLOOM_STRENGTH;
+  c = aces(c * F.exposure + glow);
 
   let luma = dot(c, vec3f(0.2126, 0.7152, 0.0722));
   c = mix(vec3f(luma), c, 0.74);

@@ -4,14 +4,15 @@ import { profile } from "@/app/data/profile";
 
 import type { HudApi } from "../hud/hud";
 import type { Space } from "../utils/engine-loader";
+import { writeHash } from "../utils/deep-link";
+import { openUrl } from "../utils/open-url";
 import { sfx } from "../utils/sfx";
 import { rememberSecretFound, rememberVisited, visitedLinks } from "../utils/storage";
-import { HOME, labels, OPEN_LINKS, SECRET_LINK, sameTarget, satelliteAt, tuningOrder, type Target } from "../utils/targets";
+import { FREE_TUNE_STEP, HOME, labels, OPEN_LINKS, SECRET_LINK, sameTarget, satelliteAt, tuningOrder, type Target } from "../utils/targets";
 import type { SessionState } from "./session-state";
 
 const UNLOCK_DELAY = 1600;
 const UNLOCK_MESSAGE_DELAY = 900;
-const FREE_TUNE_STEP = 0.01;
 const TARGET_SELECTOR = "main [data-link], .labels [data-link]";
 
 type Deps = {
@@ -31,11 +32,6 @@ function targetOf(el: HTMLElement): Target {
 
 function targetElement(e: Event) {
   return (e.target as Element).closest<HTMLElement>(TARGET_SELECTOR);
-}
-
-function openUrl(url: string) {
-  if (!url || url === "#") return;
-  window.open(url, url.startsWith("mailto:") ? "_self" : "_blank", "noopener");
 }
 
 function isTouch(e: Event) {
@@ -131,6 +127,7 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
     recordVisit(target.link);
     if (!sameTarget(target, state.current)) sfx.tune();
     state.current = target;
+    writeHash(target);
     space.focus(target.link, target.moon);
     hud.current?.tune(target.link, target.moon);
     mark();

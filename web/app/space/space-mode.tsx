@@ -18,15 +18,27 @@ import type { TerminalApi } from "./terminal/commands";
 import { Terminal } from "./terminal/terminal";
 import { loadedSteps, loadSpace, LOAD_STEPS, watchProgress, type Space } from "./utils/engine-loader";
 import { pad2 } from "./utils/format";
+import { prefersReducedMotion } from "./utils/reduced-motion";
 import { loadSfx, resumeSfx, sfx } from "./utils/sfx";
 import { countVisit, rememberSpace, secretFound } from "./utils/storage";
 import { moonCounts, moonStyle, rogueMask, SECRET_LINK } from "./utils/targets";
 import { transition } from "./utils/view-transition";
 
-type Mode = "plain" | "loading" | "space";
+type Mode = "plain" | "loading" | "space" | "nogpu";
+
+const IDLE_FALLBACK = 2000;
 
 function welcomeLine(visits: number) {
-  return visits > 1 ? `Visit ${pad2(visits)} · channels as you left them` : undefined;
+  return visits > 1 ? `Visit ${pad2(visits)} · welcome back` : undefined;
+}
+
+function hasWebGpu() {
+  return "gpu" in navigator;
+}
+
+function whenIdle(run: () => void) {
+  if ("requestIdleCallback" in window) requestIdleCallback(run);
+  else setTimeout(run, IDLE_FALLBACK);
 }
 
 function createCanvas() {
@@ -41,6 +53,10 @@ export function SpaceMode() {
   const [calling, setCalling] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [visits, setVisits] = useState(0);
+  const [generation, setGeneration] = useState(0);
+  const rebuilt = useRef(false);
+  const lostHandler = useRef(() => {});
+  const onLost = useCallback(() => lostHandler.current(), []);
   const space = useRef<Space | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const labelEls = useRef<(HTMLElement | null)[]>([]);
@@ -54,21 +70,52 @@ export function SpaceMode() {
   const active = mode === "space";
 
   useReticle(active, reticle);
-  useSpaceSession({ active, space, canvas, labelEls, ring, hud, found, stepper, terminalApi, openTerminal });
+  useSpaceSession({ active, generation, space, canvas, labelEls, ring, hud, found, stepper, terminalApi, openTerminal, onLost });
+
+  useEffect(() => {
+    lostHandler.current = recover;
+  });
 
   async function startEngine() {
     const engine = await loadSpace();
-    if (space.current || !("gpu" in navigator)) return;
+    if (space.current || !hasWebGpu()) return;
     canvas.current ??= createCanvas();
     space.current = await engine.start(canvas.current, moonCounts(), moonStyle(), rogueMask());
+    space.current.set_calm(prefersReducedMotion());
     if (found.current) space.current.reveal(SECRET_LINK);
+  }
+
+  function fallBack() {
+    rememberSpace(false);
+    const html = document.documentElement;
+    html.classList.remove("space", "returning");
+    history.replaceState(history.state, "", location.pathname);
+    setTerminalOpen(false);
+    setCalling(false);
+    setMode("nogpu");
+  }
+
+  async function recover() {
+    space.current = null;
+    if (!rebuilt.current) {
+      rebuilt.current = true;
+      try {
+        await startEngine();
+      } catch (e) {
+        console.warn("space engine rebuild failed:", e);
+      }
+      if (space.current) {
+        setGeneration((n) => n + 1);
+        return;
+      }
+    }
+    fallBack();
   }
 
   function showSpace() {
     const html = document.documentElement;
     html.classList.add("space");
     html.classList.remove("returning");
-    html.classList.toggle("nogpu", !space.current);
     flushSync(() => setMode("space"));
   }
 
@@ -86,7 +133,8 @@ export function SpaceMode() {
       console.warn("space mode unavailable:", e);
     }
     watchProgress(undefined);
-    space.current?.intro();
+    if (!space.current) return fallBack();
+    space.current.intro();
     if (instantly) {
       showSpace();
       document.addEventListener("pointerdown", resumeSfx, { once: true });
@@ -99,6 +147,7 @@ export function SpaceMode() {
     sfx.off();
     transition(() => {
       document.documentElement.classList.remove("space");
+      history.replaceState(history.state, "", location.pathname);
       flushSync(() => setMode("plain"));
     });
   }
@@ -106,9 +155,14 @@ export function SpaceMode() {
   useEffect(() => {
     setVisits(countVisit());
     found.current = secretFound();
-    if (document.documentElement.classList.contains("returning")) enter(true);
+    if (!hasWebGpu()) {
+      document.documentElement.classList.remove("returning");
+      setMode("nogpu");
+    } else if (document.documentElement.classList.contains("returning")) enter(true);
+    else whenIdle(() => loadSpace().catch(() => {}));
   }, []);
 
+  if (mode === "nogpu") return <p className="nogpu">Space mode needs WebGPU, and this browser doesn&apos;t have it.</p>;
   if (!active) return <LaunchButton loading={mode === "loading"} progress={progress} onLaunch={() => enter()} />;
 
   return (

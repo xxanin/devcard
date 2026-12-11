@@ -2,14 +2,20 @@ export type Space = {
   resize(width: number, height: number, dpr: number, panel: number): void;
   focus(link: number, moon: number): void;
   intro(): void;
-  frame(now: number, out: Float64Array): boolean;
+  frame(now: number, out: Float64Array): void;
+  is_lost(): boolean;
+  set_calm(on: boolean): void;
   blip_count(): number;
   reveal(link: number): void;
 };
 
 type Engine = { start(canvas: HTMLCanvasElement, moons: Uint32Array, style: Uint8Array, rogue: Uint8Array): Promise<Space> };
 
-const ENGINE_URL = "/space/space.js";
+const VERSION = `?v=${process.env.BUILD_STAMP}`;
+export const STYLESHEET_URL = `/space.css${VERSION}`;
+export const ENGINE_URL = `/space/space.js${VERSION}`;
+export const WASM_URL = `/space/space_bg.wasm${VERSION}`;
+export const FONT_URLS = ["/fonts/ibm-plex-mono-400.woff2", "/fonts/ibm-plex-mono-500.woff2", "/fonts/ibm-plex-sans-condensed-500.woff2"];
 const FONTS = ['400 1em "Plex Mono"', '500 1em "Plex Mono"', '500 1em "Plex Condensed"'];
 export const LOAD_STEPS = 4;
 
@@ -33,14 +39,14 @@ function counted<T>(promise: Promise<T>) {
 
 function loadStylesheet() {
   return new Promise((onload, onerror) => {
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/space.css?v=${process.env.BUILD_STAMP}`, onload, onerror });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: STYLESHEET_URL, onload, onerror });
     document.head.append(link);
   });
 }
 
 async function loadEngine() {
   const module = await counted(import(/* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE_URL));
-  await module.default();
+  await module.default({ module_or_path: WASM_URL });
   return module as Engine;
 }
 

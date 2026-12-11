@@ -1,6 +1,8 @@
-use crate::scene::Scene;
+use crate::scene::{BODY_BYTES, Scene};
+use core::cell::Cell;
 use js_sys::{JsNullable, Number};
-use wasm_bindgen::{JsCast, JsValue};
+use std::rc::Rc;
+use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::*;
 
@@ -12,6 +14,10 @@ const RENDER_ATTACHMENT: u32 = 0x10;
 
 const HDR: GpuTextureFormat = GpuTextureFormat::Rgba16float;
 const SKY_SIZE: [u32; 2] = [2048, 1024];
+const FLOAT_BYTES: u32 = 4;
+const BLOOM_DOWNSCALE: u32 = 2;
+/// f32 count of the `Frame` uniform struct in common.wgsl.
+pub const UNIFORM_FLOATS: usize = 84;
 
 const COMMON: &str = include_str!("shaders/common.wgsl");
 
@@ -42,6 +48,19 @@ impl Layer {
     }
 }
 
+/// The resolution-dependent render targets: the HDR scene and two half-size bloom buffers.
+struct Targets {
+    size: (u32, u32),
+    textures: [GpuTexture; 3],
+    hdr: GpuTextureView,
+    bloom: GpuTextureView,
+    spare: GpuTextureView,
+    bright_bind: GpuBindGroup,
+    blur_x_bind: GpuBindGroup,
+    blur_y_bind: GpuBindGroup,
+    post_bind: GpuBindGroup,
+}
+
 struct Ctx {
     device: GpuDevice,
     queue: GpuQueue,
@@ -56,12 +75,16 @@ pub struct Gpu {
     galaxies: Layer,
     stars: Layer,
     planets: Layer,
+    bright_pipe: GpuRenderPipeline,
+    blur_x_pipe: GpuRenderPipeline,
+    blur_y_pipe: GpuRenderPipeline,
     post_pipe: GpuRenderPipeline,
-    target: Option<(GpuTextureView, GpuBindGroup)>,
+    targets: Option<Targets>,
+    lost: Rc<Cell<bool>>,
 }
 
 fn bytes(data: &[f32]) -> &[u8] {
-    unsafe { core::slice::from_raw_parts(data.as_ptr().cast(), data.len() * 4) }
+    unsafe { core::slice::from_raw_parts(data.as_ptr().cast(), data.len() * FLOAT_BYTES as usize) }
 }
 
 fn size(w: u32, h: u32) -> [Number; 2] {
@@ -98,6 +121,21 @@ impl Gpu {
             .into_option()
             .ok_or("no WebGPU adapter")?;
         let device: GpuDevice = JsFuture::from(adapter.request_device()).await?;
+        let lost = Rc::new(Cell::new(false));
+        let flag = lost.clone();
+        let on_lost =
+            Closure::<dyn FnMut(GpuDeviceLostInfo)>::new(move |info: GpuDeviceLostInfo| {
+                console::warn_2(&"WebGPU device lost:".into(), &info.message().into());
+                flag.set(true);
+            });
+        let _ = device.lost().then(&on_lost);
+        on_lost.forget();
+        let on_error =
+            Closure::<dyn FnMut(GpuUncapturedErrorEvent)>::new(|e: GpuUncapturedErrorEvent| {
+                console::error_1(&e.error().message().into())
+            });
+        device.set_onuncapturederror(Some(on_error.as_ref().unchecked_ref()));
+        on_error.forget();
 
         let context: GpuCanvasContext = canvas
             .get_context("webgpu")?
@@ -109,7 +147,10 @@ impl Gpu {
         context.configure(&config)?;
 
         let queue = device.queue();
-        let uniform = device.create_buffer(&GpuBufferDescriptor::new(336, UNIFORM | COPY_DST))?;
+        let uniform = device.create_buffer(&GpuBufferDescriptor::new(
+            UNIFORM_FLOATS as u32 * FLOAT_BYTES,
+            UNIFORM | COPY_DST,
+        ))?;
         let sampler_desc = GpuSamplerDescriptor::new();
         sampler_desc.set_mag_filter(GpuFilterMode::Linear);
         sampler_desc.set_min_filter(GpuFilterMode::Linear);
@@ -125,7 +166,7 @@ impl Gpu {
         let sky_view = ctx.bake_sky()?;
         let sky_pipe = ctx.pipeline(include_str!("shaders/sky.wgsl"), None, HDR, Blend::Replace)?;
         let sky = Layer {
-            bind: ctx.bind(&sky_pipe, Some(&sky_view)),
+            bind: ctx.bind(&sky_pipe, &[&sky_view]),
             pipe: sky_pipe,
             instances: None,
         };
@@ -154,15 +195,14 @@ impl Gpu {
             include_str!("shaders/planet.wgsl"),
             &[Float32x3, Float32, Float32x3, Float32, Unorm8x4, Unorm8x4],
             Blend::Over,
-            &vec![0; n as usize * 40],
+            &vec![0; n as usize * BODY_BYTES],
             n,
         )?;
-        let post_pipe = ctx.pipeline(
-            include_str!("shaders/post.wgsl"),
-            None,
-            format,
-            Blend::Replace,
-        )?;
+        let bloom = include_str!("shaders/bloom.wgsl");
+        let bright_pipe = ctx.pipeline_at(bloom, "bright", HDR)?;
+        let blur_x_pipe = ctx.pipeline_at(bloom, "blur_x", HDR)?;
+        let blur_y_pipe = ctx.pipeline_at(bloom, "blur_y", HDR)?;
+        let post_pipe = ctx.pipeline_at(include_str!("shaders/post.wgsl"), "fs", format)?;
         Ok(Gpu {
             ctx,
             context,
@@ -170,20 +210,53 @@ impl Gpu {
             galaxies,
             stars,
             planets,
+            bright_pipe,
+            blur_x_pipe,
+            blur_y_pipe,
             post_pipe,
-            target: None,
+            targets: None,
+            lost,
         })
     }
 
+    pub fn is_lost(&self) -> bool {
+        self.lost.get()
+    }
+
     pub fn resize(&mut self, w: u32, h: u32) -> Result<(), JsValue> {
-        let view = self.ctx.texture(HDR, w, h)?;
-        let bind = self.ctx.bind(&self.post_pipe, Some(&view));
-        self.target = Some((view, bind));
+        if self.targets.as_ref().is_some_and(|t| t.size == (w, h)) {
+            return Ok(());
+        }
+        if let Some(old) = self.targets.take() {
+            old.textures.iter().for_each(GpuTexture::destroy);
+        }
+        let (bw, bh) = ((w / BLOOM_DOWNSCALE).max(1), (h / BLOOM_DOWNSCALE).max(1));
+        let textures = [
+            self.ctx.texture(HDR, w, h)?,
+            self.ctx.texture(HDR, bw, bh)?,
+            self.ctx.texture(HDR, bw, bh)?,
+        ];
+        let [hdr, bloom, spare] = [
+            textures[0].create_view()?,
+            textures[1].create_view()?,
+            textures[2].create_view()?,
+        ];
+        self.targets = Some(Targets {
+            size: (w, h),
+            bright_bind: self.ctx.bind(&self.bright_pipe, &[&hdr]),
+            blur_x_bind: self.ctx.bind(&self.blur_x_pipe, &[&bloom]),
+            blur_y_bind: self.ctx.bind(&self.blur_y_pipe, &[&spare]),
+            post_bind: self.ctx.bind(&self.post_pipe, &[&hdr, &bloom]),
+            textures,
+            hdr,
+            bloom,
+            spare,
+        });
         Ok(())
     }
 
     pub fn render(&self, uniforms: &[f32], bodies: &[u8]) -> Result<(), JsValue> {
-        let Some((hdr, post_bind)) = &self.target else {
+        let Some(targets) = &self.targets else {
             return Ok(());
         };
         self.ctx
@@ -196,7 +269,7 @@ impl Gpu {
         }
 
         let encoder = self.ctx.device.create_command_encoder();
-        let pass = Ctx::begin(&encoder, hdr)?;
+        let pass = Ctx::begin(&encoder, &targets.hdr)?;
         self.sky.draw(&pass);
         self.galaxies.draw(&pass);
         self.stars.draw(&pass);
@@ -204,11 +277,19 @@ impl Gpu {
         pass.end();
 
         let screen = self.context.get_current_texture()?.create_view()?;
-        let pass = Ctx::begin(&encoder, &screen)?;
-        pass.set_pipeline(&self.post_pipe);
-        pass.set_bind_group(0, Some(post_bind));
-        pass.draw(3);
-        pass.end();
+        let passes = [
+            (&self.bright_pipe, &targets.bright_bind, &targets.bloom),
+            (&self.blur_x_pipe, &targets.blur_x_bind, &targets.spare),
+            (&self.blur_y_pipe, &targets.blur_y_bind, &targets.bloom),
+            (&self.post_pipe, &targets.post_bind, &screen),
+        ];
+        for (pipe, bind, out) in passes {
+            let pass = Ctx::begin(&encoder, out)?;
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, Some(bind));
+            pass.draw(3);
+            pass.end();
+        }
         self.ctx.queue.submit(&[encoder.finish()]);
         Ok(())
     }
@@ -221,6 +302,26 @@ impl Ctx {
         layout: Option<GpuVertexBufferLayout>,
         format: GpuTextureFormat,
         blend: Blend,
+    ) -> Result<GpuRenderPipeline, JsValue> {
+        self.pipeline_with(src, layout, format, blend, "fs")
+    }
+
+    fn pipeline_at(
+        &self,
+        src: &str,
+        entry: &str,
+        format: GpuTextureFormat,
+    ) -> Result<GpuRenderPipeline, JsValue> {
+        self.pipeline_with(src, None, format, Blend::Replace, entry)
+    }
+
+    fn pipeline_with(
+        &self,
+        src: &str,
+        layout: Option<GpuVertexBufferLayout>,
+        format: GpuTextureFormat,
+        blend: Blend,
+        entry: &str,
     ) -> Result<GpuRenderPipeline, JsValue> {
         let code = format!("{COMMON}\n{src}");
         let module = self
@@ -245,7 +346,7 @@ impl Ctx {
             target.set_blend(&GpuBlendState::new(&c, &c));
         }
         let fragment = GpuFragmentState::new(&module, &[JsNullable::wrap(target)]);
-        fragment.set_entry_point("fs");
+        fragment.set_entry_point(entry);
         let prim = GpuPrimitiveState::new();
         prim.set_topology(if quad {
             GpuPrimitiveTopology::TriangleStrip
@@ -261,14 +362,22 @@ impl Ctx {
         self.device.create_render_pipeline(&desc)
     }
 
-    fn bind(&self, pipe: &GpuRenderPipeline, texture: Option<&GpuTextureView>) -> GpuBindGroup {
+    /// Binding 0 is the frame uniform. With textures: the first at 1, the sampler at 2,
+    /// any further textures from 3 on.
+    fn bind(&self, pipe: &GpuRenderPipeline, textures: &[&GpuTextureView]) -> GpuBindGroup {
         let mut entries = vec![GpuBindGroupEntry::new_with_gpu_buffer_binding(
             0,
             &GpuBufferBinding::new(&self.uniform),
         )];
-        if let Some(view) = texture {
-            entries.push(GpuBindGroupEntry::new_with_gpu_texture_view(1, view));
+        if let Some((first, rest)) = textures.split_first() {
+            entries.push(GpuBindGroupEntry::new_with_gpu_texture_view(1, first));
             entries.push(GpuBindGroupEntry::new(2, &self.sampler));
+            for (i, view) in rest.iter().enumerate() {
+                entries.push(GpuBindGroupEntry::new_with_gpu_texture_view(
+                    3 + i as u32,
+                    view,
+                ));
+            }
         }
         self.device.create_bind_group(&GpuBindGroupDescriptor::new(
             &entries,
@@ -292,16 +401,16 @@ impl Ctx {
         self.queue
             .write_buffer_with_u32_and_u8_slice(&buf, 0, data)?;
         Ok(Layer {
-            bind: self.bind(&pipe, None),
+            bind: self.bind(&pipe, &[]),
             pipe,
             instances: Some((buf, n)),
         })
     }
 
-    fn texture(&self, format: GpuTextureFormat, w: u32, h: u32) -> Result<GpuTextureView, JsValue> {
+    fn texture(&self, format: GpuTextureFormat, w: u32, h: u32) -> Result<GpuTexture, JsValue> {
         let desc =
             GpuTextureDescriptor::new(format, &size(w, h), TEXTURE_BINDING | RENDER_ATTACHMENT);
-        self.device.create_texture(&desc)?.create_view()
+        self.device.create_texture(&desc)
     }
 
     fn begin(
@@ -317,7 +426,7 @@ impl Ctx {
     }
 
     fn bake_sky(&self) -> Result<GpuTextureView, JsValue> {
-        let view = self.texture(HDR, SKY_SIZE[0], SKY_SIZE[1])?;
+        let view = self.texture(HDR, SKY_SIZE[0], SKY_SIZE[1])?.create_view()?;
         let pipe = self.pipeline(include_str!("shaders/bake.wgsl"), None, HDR, Blend::Replace)?;
         let encoder = self.device.create_command_encoder();
         let pass = Self::begin(&encoder, &view)?;

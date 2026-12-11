@@ -32,9 +32,12 @@ export function Call({ onEnd }: Props) {
   const [typed, setTyped] = useState(0);
   const [, setFlicker] = useState(0);
   const typedRef = useRef(0);
+  const closing = useRef(false);
   const line = lines[index];
 
   const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
     setPhase("close");
     sfx.hangup();
     setTimeout(onEnd, HANGUP_DURATION);
@@ -77,7 +80,7 @@ export function Call({ onEnd }: Props) {
     const open = setTimeout(() => setPhase("open"), OPEN_AT);
     return () => {
       clearTimeout(again);
-      ringFile?.pause();
+      ringFile?.stop();
       clearTimeout(tune);
       clearTimeout(open);
     };

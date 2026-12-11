@@ -163,10 +163,6 @@ impl Flight {
             * (1.0 - smoothstep(self.warp - 0.25, self.warp + 0.05, e))
     }
 
-    pub fn done(&self, t: f64) -> bool {
-        t >= self.start + self.duration()
-    }
-
     pub fn remaining(&self, t: f64) -> f64 {
         (self.start + self.duration() - t).max(0.0)
     }

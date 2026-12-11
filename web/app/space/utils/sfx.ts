@@ -1,3 +1,5 @@
+import { read, write } from "./storage";
+
 const STORAGE_KEY = "devcard-sfx";
 const FILE_VOLUME = 0.3;
 
@@ -11,13 +13,13 @@ export function sfxEnabled() {
 }
 
 export function loadSfx() {
-  enabled = localStorage.getItem(STORAGE_KEY) === "1";
+  enabled = read(STORAGE_KEY) !== "0";
   return enabled;
 }
 
 export function setSfx(on: boolean) {
   enabled = on;
-  localStorage.setItem(STORAGE_KEY, on ? "1" : "0");
+  write(STORAGE_KEY, on ? "1" : "0");
   if (on) resumeSfx();
   else ctx?.suspend();
 }
@@ -39,12 +41,43 @@ export function resumeSfx() {
   ctx.resume();
 }
 
+const fileBuffers = new Map<string, Promise<AudioBuffer>>();
+
+function loadFile(c: AudioContext, url: string) {
+  let buffer = fileBuffers.get(url);
+  if (!buffer) {
+    buffer = fetch(url)
+      .then((response) => response.arrayBuffer())
+      .then((data) => c.decodeAudioData(data));
+    fileBuffers.set(url, buffer);
+  }
+  return buffer;
+}
+
 export function playFile(url: string, fallback: () => void) {
-  if (!enabled) return null;
-  const audio = new Audio(url);
-  audio.volume = FILE_VOLUME;
-  audio.play().catch(fallback);
-  return audio;
+  const c = live();
+  if (!c) return null;
+  let source: AudioBufferSourceNode | null = null;
+  let stopped = false;
+  const start = (buffer: AudioBuffer) => {
+    if (stopped) return;
+    const gain = c.createGain();
+    gain.gain.value = FILE_VOLUME;
+    source = c.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain).connect(c.destination);
+    source.start();
+  };
+  const failed = () => {
+    if (!stopped) fallback();
+  };
+  loadFile(c, url).then(start, failed);
+  return {
+    stop() {
+      stopped = true;
+      source?.stop();
+    },
+  };
 }
 
 function live() {

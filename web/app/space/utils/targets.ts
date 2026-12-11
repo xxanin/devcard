@@ -6,6 +6,9 @@ export const HOME: Target = { link: -1, moon: -1 };
 export const SECRET_LINK = profile.links.findIndex((link) => link.secret);
 export const OPEN_LINKS = profile.links.flatMap((link, i) => (link.secret ? [] : [i]));
 
+export const MIN_FREQUENCY = 139;
+export const MAX_FREQUENCY = 143;
+export const FREE_TUNE_STEP = 0.01;
 const HOME_FREQUENCY = 140;
 const FIRST_CHANNEL = 140.15;
 const LINK_STEP = 0.37;

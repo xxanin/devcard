@@ -8,7 +8,7 @@ function adapterName(info?: GPUAdapterInfo) {
 export function useGpuName(target: RefObject<HTMLElement | null>) {
   useEffect(() => {
     navigator.gpu
-      ?.requestAdapter()
+      ?.requestAdapter({ powerPreference: "low-power" })
       .then((adapter) => {
         if (target.current) target.current.textContent = adapterName(adapter?.info);
       })

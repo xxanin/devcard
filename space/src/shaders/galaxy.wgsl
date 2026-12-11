@@ -16,6 +16,7 @@ struct Out {
 }
 
 const EXTENT: f32 = 1.2;
+const ARM_BLUE: f32 = 0.2;
 
 @vertex fn vs(@builtin(vertex_index) vi: u32, i: In) -> Out {
   let c = quad_corner(vi) * EXTENT;
@@ -34,6 +35,6 @@ const EXTENT: f32 = 1.2;
   let core = exp(-r * r * 30.0) * 1.5 + exp(-r * 6.0) * 0.3;
   let edge = 1.0 - smoothstep(0.75, EXTENT, r);
   let warm = vec3f(1.0, 0.86, 0.66) * length(in.tint);
-  let c = (mix(in.tint, vec3f(0.5, 0.65, 1.0), 0.55) * arms * 1.1 + warm * core * 0.62) * (1.0 - lane * 0.75);
+  let c = (mix(in.tint, vec3f(0.5, 0.65, 1.0), ARM_BLUE) * arms * 1.1 + warm * core * 0.62) * (1.0 - lane * 0.75);
   return vec4f(c * edge * 0.9, 0.0);
 }

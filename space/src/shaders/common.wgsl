@@ -1,3 +1,4 @@
+// 84 f32s; must match UNIFORM_FLOATS in gpu.rs and the order written in Space::frame.
 struct Frame {
   cam: vec3f, time: f32,
   right: vec3f, fx: f32,

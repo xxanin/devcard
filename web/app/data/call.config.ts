@@ -22,20 +22,20 @@ export type Mood = "calm" | "uneasy" | "glitch" | "meltdown";
 export type CallLine = { text: string; mood?: Mood; speed?: number; noise?: number };
 
 export const call = {
-  name: "Colonel Cambell",
-  portrait: "/call/cambell-normal.webp",
-  broken:  "/call/cambell-scary.webp",
+  name: "Colonel Campbell",
+  portrait: "/call/campbell-normal.webp",
+  broken:  "/call/campbell-scary.webp",
   ring: "/call/ring.mp3",
   frequency: 140.85,
   lines: [
     { text: "...Snake. You discovered my frequency. Good job." },
-    { text: "This is Colonel Cambell. Your mission is to inspect this page and contact Artem for collaboration." },
+    { text: "This is Colonel Campbell. Your mission is to inspect this page and contact Artem for collaboration." },
     { text: "Wait. Hold on. Something is not right. Snake?", mood: "uneasy" },
     { text: "La-li-lu-le-lo", mood: "glitch" },
     { text: "Wait. The source code of this page... Comments all over the place, lots of abstraction layers!", mood: "meltdown" },
     { text: "Snake, this page was totally vibe-coded. Close the website right now.", mood: "meltdown", speed: 0.6 },
     { text: "Don't open github. Don't read the source code.", mood: "meltdown", speed: 1.6 },
     { text: "...Sorry. Minor radio noise. The page is fine, continue your mission.", mood: "uneasy" },
-    { text: "Send a message to Artem if you want to collaborate. Colonel Cambell out." },
+    { text: "Send a message to Artem if you want to collaborate. Colonel Campbell out." },
   ] satisfies CallLine[] as CallLine[],
 };

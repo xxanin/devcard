@@ -106,17 +106,27 @@ fn surface_color(n: vec3f, rd: vec3f, light: vec3f, i: Out) -> vec3f {
   let light = normalize(i.sun.xyz - center);
   let atmo = mix(i.detail.rgb, vec3f(0.6, 0.8, 1.0), 0.4) * i.surface.a;
 
+  // Coverage from the ray's closest approach to the centre, measured in pixels at that depth,
+  // so the limb fades over one pixel instead of stepping.
+  let closest = oc - rd * b;
+  let miss = length(closest);
+  let pixel = max(-b, 1e-3) / (F.fy * F.res.y * 0.5);
+  let cover = select(0.0, clamp((r - miss) / pixel + 0.5, 0.0, 1.0), b < 0.0);
+
   var out = vec4f(0.0);
   var t_hit = 1e9;
-  if (h > 0.0) {
-    t_hit = -b - sqrt(h);
-    let n = (oc + rd * t_hit) / r;
-    out = vec4f(surface_color(n, rd, light, i), 1.0);
-  } else if (b < 0.0) {
-    let closest = oc - rd * b;
-    let dm = length(closest) / r;
-    let lit = smoothstep(-0.4, 0.6, dot(closest / (dm * r), light));
-    out = vec4f(atmo * exp(-(dm - 1.0) * 14.0) * lit * 0.9, 0.0);
+  if (cover > 0.0) {
+    let t_surface = -b - sqrt(max(h, 0.0));
+    let n = normalize(oc + rd * t_surface);
+    out = vec4f(surface_color(n, rd, light, i) * cover, cover);
+    if (cover > 0.5) {
+      t_hit = t_surface;
+    }
+  }
+  if (b < 0.0 && cover < 1.0) {
+    let dm = max(miss / r, 1.0);
+    let lit = smoothstep(-0.4, 0.6, dot(closest / max(miss, 1e-6), light));
+    out += vec4f(atmo * exp(-(dm - 1.0) * 14.0) * lit * 0.9 * (1.0 - cover), 0.0);
   }
 
   if ((kind_of(i.detail) & RING) != 0u) {

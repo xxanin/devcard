@@ -6,9 +6,10 @@ import { frequency } from "@/app/space/utils/targets";
 
 export default function Page() {
   return (
-    <main>
+    <main data-file={profile.file.title} data-file-id={profile.file.id}>
       <h1 data-kana={profile.kana}>{profile.name}</h1>
       <p>{profile.role}</p>
+      <SpaceMode />
       <p className="plain">{profile.brief}.</p>
       <dl className="stats">
         {profile.stats.map((stat) => (
@@ -51,7 +52,6 @@ export default function Page() {
           </li>
         ))}
       </ul>
-      <SpaceMode />
     </main>
   );
 }

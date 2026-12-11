@@ -10,6 +10,12 @@ pub const LAYERS: [(f64, usize); 5] = [
     (5.0e6, 14000),
     (1.2e8, 6000),
 ];
+/// Planet/moon instance bytes: center xyz, radius, sun xyz, seed (f32 each), surface rgba, detail rgba.
+pub const BODY_BYTES: usize = 40;
+const MOON_STYLE_BYTES: usize = 5;
+const MOON_SEED_STEP: f64 = 3.7;
+const MOON_DETAIL_LIFT: u8 = 60;
+const GALAXY_STAR_TINT: f64 = 0.6;
 const GALAXY_STARS: usize = 15000;
 const GALAXY_BRIGHT: f64 = 0.45;
 const BAND: V3 = v3(0.28, 0.93, 0.19);
@@ -45,42 +51,42 @@ const LOOKS: [Look; 6] = [
         detail: [228, 208, 172],
         kind: RING,
         atmosphere: 80,
-        tint: [215, 196, 160],
+        tint: [240, 196, 122],
     },
     Look {
         surface: [12, 34, 64],
         detail: [96, 98, 66],
         kind: 1,
         atmosphere: 170,
-        tint: [160, 178, 205],
+        tint: [120, 162, 240],
     },
     Look {
         surface: [84, 124, 134],
         detail: [202, 216, 210],
         kind: 0,
         atmosphere: 120,
-        tint: [168, 198, 198],
+        tint: [112, 214, 196],
     },
     Look {
         surface: [108, 48, 28],
         detail: [216, 166, 112],
         kind: 1,
         atmosphere: 80,
-        tint: [226, 172, 128],
+        tint: [240, 138, 118],
     },
     Look {
         surface: [96, 106, 92],
         detail: [206, 200, 178],
         kind: RING,
         atmosphere: 100,
-        tint: [190, 200, 180],
+        tint: [186, 214, 130],
     },
     Look {
         surface: [118, 58, 56],
         detail: [222, 182, 160],
         kind: 0,
         atmosphere: 110,
-        tint: [214, 164, 160],
+        tint: [214, 140, 200],
     },
 ];
 
@@ -104,6 +110,26 @@ pub struct Moon {
     color: [u8; 3],
     glow: u8,
     kind: u8,
+}
+
+pub struct Body {
+    pub center: V3,
+    radius: f64,
+    sun: V3,
+    seed: f64,
+    surface: [u8; 4],
+    detail: [u8; 4],
+}
+
+impl Body {
+    pub fn write(&self, w: &mut Bytes) {
+        w.v(self.center)
+            .f(self.radius)
+            .v(self.sun)
+            .f(self.seed)
+            .rgba(self.surface)
+            .rgba(self.detail);
+    }
 }
 
 pub struct System {
@@ -142,38 +168,31 @@ impl System {
         self.planet + (e1 * a.cos() + tilted * a.sin()) * m.orbit
     }
 
-    /// Per-body instance relative to the camera: center, radius, sun, seed, surface rgba, detail rgba.
-    pub fn bodies(&self, t: f64, cam: V3, out: &mut Vec<(V3, [u8; 40])>) {
+    /// Planet and moons relative to the camera.
+    pub fn bodies(&self, t: f64, cam: V3, out: &mut Vec<Body>) {
         let l = self.look;
-        let mut push = |pos: V3, radius: f64, seed: f64, a: [u8; 4], b: [u8; 4]| {
-            let mut w = Bytes::default();
-            w.v(pos - cam)
-                .f(radius)
-                .v(self.sun - cam)
-                .f(seed)
-                .rgba(a)
-                .rgba(b);
-            out.push((pos - cam, w.0.try_into().unwrap()));
-        };
+        let sun = self.sun - cam;
         let [r, g, b] = l.surface;
         let [dr, dg, db] = l.detail;
-        push(
-            self.planet,
-            self.radius,
-            self.seed,
-            [r, g, b, l.atmosphere],
-            [dr, dg, db, l.kind],
-        );
+        out.push(Body {
+            center: self.planet - cam,
+            radius: self.radius,
+            sun,
+            seed: self.seed,
+            surface: [r, g, b, l.atmosphere],
+            detail: [dr, dg, db, l.kind],
+        });
         for (i, m) in self.moons.iter().enumerate() {
             let [r, g, b] = m.color;
-            let seed = self.seed + i as f64 * 3.7 + 1.0;
-            push(
-                self.moon_pos(i, t),
-                m.radius,
-                seed,
-                [r, g, b, m.glow],
-                [r / 2 + 60, g / 2 + 60, b / 2 + 60, m.kind],
-            );
+            let lift = |c: u8| c / 2 + MOON_DETAIL_LIFT;
+            out.push(Body {
+                center: self.moon_pos(i, t) - cam,
+                radius: m.radius,
+                sun,
+                seed: self.seed + i as f64 * MOON_SEED_STEP + 1.0,
+                surface: [r, g, b, m.glow],
+                detail: [lift(r), lift(g), lift(b), m.kind],
+            });
         }
     }
 }
@@ -183,10 +202,10 @@ pub struct Scene {
 }
 
 impl Scene {
-    /// `style` holds 5 bytes per moon in order: rgb, glow, size (128 = default).
+    /// `style` holds MOON_STYLE_BYTES per moon in order: rgb, glow, size (128 = default).
     pub fn new(moon_counts: &[u32], style: &[u8], rogue: &[u8]) -> Scene {
         let mut rng = Rng(0x9e37_79b9);
-        let mut styles = style.chunks_exact(5);
+        let mut styles = style.chunks_exact(MOON_STYLE_BYTES);
         let n = moon_counts.len().max(1) as f64;
         let systems = moon_counts
             .iter()
@@ -333,8 +352,12 @@ impl Scene {
                     ([255, 120, 160], 2.2)
                 } else {
                     let k = rng.f() * 0.6;
-                    let mix = |t: u8, w: u8| (t as f64 + (w as f64 - t as f64) * k) as u8;
-                    ([mix(150, 235), mix(180, 240), 255], 0.6 + rng.f())
+                    let mix = |a: f64, b: f64, k: f64| a + (b - a) * k;
+                    let [tr, tg, tb] = g.tint.map(f64::from);
+                    let star = [(150.0, 235.0, tr), (180.0, 240.0, tg), (255.0, 255.0, tb)].map(
+                        |(cool, warm, tint)| mix(mix(cool, warm, k), tint, GALAXY_STAR_TINT) as u8,
+                    );
+                    (star, 0.6 + rng.f())
                 };
                 star(&mut w, p, 0.25 * SCALE, bright * GALAXY_BRIGHT, c, 0);
             }

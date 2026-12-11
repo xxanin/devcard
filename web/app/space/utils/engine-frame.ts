@@ -1,6 +1,6 @@
 const LABEL_STRIDE = 3;
 const BLIP_STRIDE = 3;
-const TELEMETRY_LENGTH = 11;
+const TELEMETRY_LENGTH = 8;
 
 export type LabelSample = { x: number; y: number; alpha: number };
 export type Blip = { x: number; y: number; kind: number };
@@ -26,11 +26,11 @@ export function readTelemetry(out: Float64Array, labelCount: number): Telemetry 
   const at = labelCount * LABEL_STRIDE;
   return {
     speed: out[at],
-    range: out[at + 4],
-    eta: out[at + 5],
-    warp: out[at + 6],
-    coneHalf: out[at + 7],
-    planet: { x: out[at + 8], y: out[at + 9], radius: out[at + 10] },
+    range: out[at + 1],
+    eta: out[at + 2],
+    warp: out[at + 3],
+    coneHalf: out[at + 4],
+    planet: { x: out[at + 5], y: out[at + 6], radius: out[at + 7] },
   };
 }
 

@@ -15,15 +15,27 @@ export type Moon = {
 
 export type Stat = { key: string; label: string; value: string; note?: string };
 
-export type Link = { label: string; url: string; tag: string; note?: string; brief?: string; card?: Card; satellites?: Moon[]; secret?: boolean };
+export type Link = { label: string; url: string; tag: string; note?: string; brief?: string; card?: Card; satellites?: Moon[]; secret?: boolean; list?: "projects" | "jobs" };
 
 const LANG = { Swift: "#f05138", Svelte: "#ff3e00", Rust: "#dea584", TypeScript: "#3178c6" };
 const GH = "https://github.com/xxanin";
 const LI = "https://www.linkedin.com/in/akravc";
+const EMAIL = "akravchenko6216@gmail.com";
+const MAILTO = `mailto:${EMAIL}`;
+const WASM_KB = process.env.WASM_KB;
+const WASM_BROTLI_KB = process.env.WASM_BROTLI_KB;
+const RUST_LINES = Number(process.env.RUST_LINES).toLocaleString("en-US");
+const WGSL_LINES = Number(process.env.WGSL_LINES).toLocaleString("en-US");
+
+function warsawOffset() {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Warsaw", timeZoneName: "shortOffset" }).formatToParts(new Date());
+  return (parts.find((part) => part.type === "timeZoneName")?.value ?? "GMT+1").replace("GMT", "UTC");
+}
 
 export const profile = {
   name: "Artem Kravchenko",
   kana: "アルチョム・クラフチェンコ",
+  file: { title: "PERSONNEL FILE", id: "ID 0451 / 人事記録" },
   role: "Software engineer",
   brief: "Full-stack TypeScript engineer with 3+ years on NestJS APIs, Postgres, Next.js and LLM agents",
   stats: [
@@ -40,6 +52,7 @@ export const profile = {
       note: "github.com/xxanin, mostly macOS tools and simulations",
       url: GH,
       tag: "REPO",
+      list: "projects",
       card: { sub: "@xxanin · since 2019", rows: [["FOCUS", "macOS tools · simulations · web"], ["LANGS", "Swift · TypeScript · Rust · C · Go"]], points: ["Native Swift apps shipped through a Homebrew tap", "Physics sims in Rust, C++ and CUDA"] },
       satellites: [
         { label: "mdmenu", note: "dmenu for macOS, in Swift (6 stars)", card: { sub: "dmenu for macOS", rows: [["LANG", "Swift"], ["STARS", "6"]], points: ["Faithful dmenu reimplementation: flags, keybinds, behaviour", "Runs existing Linux dmenu scripts unmodified"] }, url: `${GH}/mdmenu`, tag: "SWIFT ★6", color: LANG.Swift, size: 1.35, brief: "A native, dynamic menu for macOS" },
@@ -54,6 +67,7 @@ export const profile = {
       note: "work history",
       url: LI,
       tag: "NET",
+      list: "jobs",
       card: { sub: "in/akravc · Poznań, PL", rows: [["ROLE", "Full-stack engineer"], ["EXP", "3+ years · 5 posts, all remote"]], points: ["SaaS, AI, logistics, marketplace and travel products"] },
       brief: "Service record: five remote posts since 2023",
       satellites: [
@@ -66,25 +80,25 @@ export const profile = {
     },
     {
       label: "Email",
-      note: "akravchenko6216@gmail.com",
-      url: "mailto:akravchenko6216@gmail.com",
+      note: EMAIL,
+      url: MAILTO,
       tag: "COMM",
-      brief: "Direct line: akravchenko6216@gmail.com",
+      brief: `Direct line: ${EMAIL}`,
       card: {
-        sub: "akravchenko6216@gmail.com",
-        rows: [["TZ", "CET · UTC+1"], ["WORK", "Remote"], ["LANG", "EN · PL · UK · DE"]],
+        sub: EMAIL,
+        rows: [["TZ", `Warsaw · ${warsawOffset()}`], ["WORK", "Remote"], ["LANG", "EN · PL · UK · DE"]],
         points: ["Click to open a draft", "Or grab the address from the relay moon"],
       },
       satellites: [
         {
           label: "copy address",
-          url: "mailto:akravchenko6216@gmail.com",
+          url: MAILTO,
           tag: "RELAY",
           color: "#3fd6a0",
           size: 0.8,
-          copy: "akravchenko6216@gmail.com",
+          copy: EMAIL,
           brief: "Relay: click to copy the address to your clipboard",
-          card: { sub: "Clipboard relay", points: ["Click to copy akravchenko6216@gmail.com"] },
+          card: { sub: "Clipboard relay", points: [`Click to copy ${EMAIL}`] },
         },
       ],
     },
@@ -128,8 +142,8 @@ export const profile = {
       brief: "Unknown signal resolved. It's this page, looking at itself.",
       card: {
         sub: "You are here",
-        rows: [["CORE", "Rust → WASM · 107 KB"], ["GPU", "Raw WebGPU via web-sys"], ["SHELL", "Next.js static export"]],
-        points: ["About 1.5k lines of Rust and WGSL, with no game engine", "One more channel isn't on the list: 140.8?"],
+        rows: [["CORE", `Rust → WASM · ${WASM_BROTLI_KB} KB brotli`], ["GPU", "Raw WebGPU via web-sys"], ["SHELL", "Next.js static export"]],
+        points: [`${RUST_LINES} lines of Rust and ${WGSL_LINES} of WGSL, no game engine`, "One more channel isn't on the list: 140.8?"],
       },
       satellites: [
         {
@@ -138,7 +152,7 @@ export const profile = {
           tag: "RUST",
           color: "#3fd6a0",
           brief: "The universe: Rust compiled to wasm, shaders in WGSL",
-          card: { sub: "Engine", rows: [["LANG", "Rust · WGSL"], ["SIZE", "107 KB wasm"]], points: ["Galaxies, planets, warp and this camera", "Calls WebGPU directly rather than through wgpu"] },
+          card: { sub: "Engine", rows: [["LANG", "Rust · WGSL"], ["SIZE", `${WASM_KB} KB wasm · ${WASM_BROTLI_KB} KB brotli`]], points: ["Galaxies, planets, warp and this camera", "Calls WebGPU directly rather than through wgpu"] },
         },
         {
           label: "web/",

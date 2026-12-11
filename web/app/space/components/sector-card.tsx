@@ -30,7 +30,7 @@ export function SectorCard({ link, index }: Props) {
           <i>SATELLITES · {link.satellites.length}</i>
           {link.satellites.map((moon) => (
             <span key={moon.label} style={{ "--c": moon.color } as CSSProperties}>
-              {moon.label}
+              <span>{moon.label}</span>
               <em>{moon.tag}</em>
             </span>
           ))}

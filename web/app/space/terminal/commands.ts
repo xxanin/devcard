@@ -1,7 +1,9 @@
 import { profile } from "@/app/data/profile";
 
 import { pad2 } from "../utils/format";
+import { openUrl } from "../utils/open-url";
 import { setSfx, sfx } from "../utils/sfx";
+import { MAX_FREQUENCY, MIN_FREQUENCY } from "../utils/targets";
 
 export type TerminalApi = {
   warp(link: number, moon: number): void;
@@ -18,11 +20,9 @@ export const COMMANDS = ["help", "whoami", "about", "ls", "open", "warp", "cat",
 
 const MAIL = profile.links.find((link) => link.url.startsWith("mailto:"))!.url;
 const MAILTO_PREFIX = "mailto:".length;
-const MIN_FREQUENCY = 139;
-const MAX_FREQUENCY = 143;
 const HIRE_DELAY = 600;
-const JOBS_LINK = 1;
-const PROJECTS_LINK = 0;
+const PROJECTS_LINK = profile.links.findIndex((link) => link.list === "projects");
+const JOBS_LINK = profile.links.findIndex((link) => link.list === "jobs");
 
 const HELP = [
   { usage: "whoami", does: "who you are here" },
@@ -55,10 +55,6 @@ function operatorTime() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(new Date());
 }
 
-function openUrl(url: string) {
-  window.open(url, url.startsWith("mailto:") ? "_self" : "_blank", "noopener");
-}
-
 function listFilter(arg: string) {
   if (arg.startsWith("p")) return PROJECTS_LINK;
   if (arg.startsWith("j")) return JOBS_LINK;
@@ -71,7 +67,7 @@ export function runCommand(raw: string, api: TerminalApi): CommandResult {
   const lines: Line[] = [];
   const say = (text: string, kind: LineKind = "out") => lines.push({ kind, text });
   const all = destinations(api.found());
-  const find = (name: string) => all.find((d) => d.name === name) ?? all.find((d) => d.name.startsWith(name));
+  const find = (name: string) => (name ? (all.find((d) => d.name === name) ?? all.find((d) => d.name.startsWith(name))) : undefined);
 
   switch (command.toLowerCase()) {
     case "":
@@ -132,7 +128,7 @@ export function runCommand(raw: string, api: TerminalApi): CommandResult {
     case "freq": {
       const value = Number(arg);
       if (!Number.isFinite(value) || value < MIN_FREQUENCY || value > MAX_FREQUENCY) {
-        say("freq: give a frequency between 139.00 and 143.00", "err");
+        say(`freq: give a frequency between ${MIN_FREQUENCY.toFixed(2)} and ${MAX_FREQUENCY.toFixed(2)}`, "err");
         break;
       }
       api.tune(value);

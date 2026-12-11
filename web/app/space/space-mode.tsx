@@ -19,7 +19,7 @@ import { Terminal } from "./terminal/terminal";
 import { loadedSteps, loadSpace, LOAD_STEPS, watchProgress, type Space } from "./utils/engine-loader";
 import { pad2 } from "./utils/format";
 import { loadSfx, resumeSfx, sfx } from "./utils/sfx";
-import { countVisit, secretFound } from "./utils/storage";
+import { countVisit, rememberSpace, secretFound } from "./utils/storage";
 import { moonCounts, moonStyle, rogueMask, SECRET_LINK } from "./utils/targets";
 import { transition } from "./utils/view-transition";
 
@@ -73,6 +73,7 @@ export function SpaceMode() {
   }
 
   async function enter(instantly = false) {
+    rememberSpace(true);
     loadSfx();
     resumeSfx();
     setMode("loading");
@@ -94,6 +95,7 @@ export function SpaceMode() {
   }
 
   function exit() {
+    rememberSpace(false);
     sfx.off();
     transition(() => {
       document.documentElement.classList.remove("space");

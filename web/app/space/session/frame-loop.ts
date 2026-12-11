@@ -8,8 +8,8 @@ import { aimedLink, DY_EASING, lockedLink, RING_SCALE, SECTOR_MAX_WIDTH, sectorP
 import { labels } from "../utils/targets";
 import type { SessionState } from "./session-state";
 
-const WIDE_LAYOUT = 800;
-const PANEL_OVERLAP = 48;
+const SIDE_PANEL_QUERY = "(min-width: 800px), (max-height: 500px)";
+const PANEL_OVERLAP = 96;
 const FLYOUT_QUERY = "(min-width: 800px) and (min-height: 761px)";
 const MAX_DPR = 2;
 const PIXEL_BUDGET = 3.5e6;
@@ -35,6 +35,7 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
   const out = frameBuffer(labels.length, space.blip_count());
   const cardSpots = new Map<number, string>();
   const flyoutMedia = matchMedia(FLYOUT_QUERY);
+  const sidePanelMedia = matchMedia(SIDE_PANEL_QUERY);
   let panelRect = panel.getBoundingClientRect();
   let flyoutLayout = flyoutMedia.matches;
   let lockShown = NO_LOCK;
@@ -46,7 +47,7 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
 
   const resize = () => {
     const width = innerWidth;
-    const wide = width >= WIDE_LAYOUT;
+    const wide = sidePanelMedia.matches;
     const height = sceneHeight(wide);
     canvas.style.height = wide ? "" : `${height}px`;
     const dpr = Math.min(devicePixelRatio, MAX_DPR, Math.sqrt(PIXEL_BUDGET / (width * height)));

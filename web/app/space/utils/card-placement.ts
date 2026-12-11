@@ -50,7 +50,10 @@ export function placeCard(x: number, y: number, width: number, height: number, t
     const card = cardBox(x, y, spot, width, height);
     return offscreen(card) * OFFSCREEN_PENALTY + taken.reduce((sum, other) => sum + overlap(card, other), 0);
   };
-  const spots = candidateSpots(width, height);
+  const minDx = SCREEN_MARGIN - x;
+  const maxDx = innerWidth - SCREEN_MARGIN - width - x;
+  const keepOnScreen = (spot: Spot) => ({ ...spot, dx: Math.min(Math.max(spot.dx, minDx), maxDx) });
+  const spots = candidateSpots(width, height).map(keepOnScreen);
   const kept = spots.find((spot) => spot.key === previous);
   if (kept && cost(kept) === 0) return kept;
   return spots.reduce((best, spot) => (cost(spot) < cost(best) ? spot : best));

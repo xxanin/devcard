@@ -38,6 +38,10 @@ function openUrl(url: string) {
   window.open(url, url.startsWith("mailto:") ? "_self" : "_blank", "noopener");
 }
 
+function isTouch(e: Event) {
+  return "pointerType" in e && (e as PointerEvent).pointerType !== "mouse";
+}
+
 function isArrow(key: string) {
   return key === "ArrowLeft" || key === "ArrowRight";
 }
@@ -156,16 +160,19 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
   };
 
   const onFocus = (e: Event) => {
+    if (isTouch(e)) return;
     const el = targetElement(e);
     if (el?.closest("main")) setPeek(targetOf(el));
   };
 
   const onBlur = (e: Event) => {
+    if (isTouch(e)) return;
     const next = ((e as FocusEvent).relatedTarget ?? (e as PointerEvent).relatedTarget) as Element | null;
     if (!next?.closest?.("main [data-link]")) setPeek(null);
   };
 
   const onTrack = (e: PointerEvent) => {
+    if (isTouch(e)) return;
     const label = (e.target as Element).closest(".label");
     if (label !== peekedLabel) {
       peekedLabel = label;
@@ -178,7 +185,8 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
     mark();
   };
 
-  const onLeaveList = () => {
+  const onLeaveList = (e: PointerEvent) => {
+    if (isTouch(e)) return;
     hovered = -1;
     mark();
   };

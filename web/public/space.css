@@ -64,7 +64,8 @@ html.space.nogpu body {
     radial-gradient(ellipse at 30% 40%, #0a1c15, var(--ink) 65%);
 }
 
-#space { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#space { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+html.space { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 
 html.space main {
   position: fixed;
@@ -231,14 +232,6 @@ html.space main li ul {
   transition: max-height 0.3s var(--snap);
 }
 html.space main li[data-open] ul { max-height: 140px; padding-bottom: 8px; }
-html.space main li[data-open] ul::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(transparent 40%, rgba(63, 214, 160, 0.5) 50%, transparent 60%);
-}
 @keyframes decode {
   0% { clip-path: inset(0 100% 0 0); opacity: 0.4; }
   70% { opacity: 1; }
@@ -307,7 +300,7 @@ html.space .tuner .arrow {
 html.space .tuner .arrow:hover { color: var(--hi); }
 html.space .tuner .arrow:active { translate: 0 1px; }
 html.space .tuner .arrow:focus-visible { outline: none; color: var(--hi); }
-html.space .freq { position: relative; font: 500 28px/1 var(--mono); letter-spacing: 0; color: var(--hi); }
+html.space .freq { position: relative; font: 500 28px/1 var(--mono); letter-spacing: 0; color: var(--hi); cursor: ew-resize; touch-action: pan-y; user-select: none; }
 html.space .freq.tuning { text-shadow: 0 0 10px var(--glow); }
 html.space .freq .ghost { position: absolute; inset: 0; opacity: 0.07; }
 html.space .bars { display: flex; flex: 1; align-items: flex-end; gap: 2px; height: 24px; margin-left: 8px; }
@@ -550,12 +543,42 @@ html.nogpu .comms .bars i { opacity: 0.15; }
 .card-pt { position: relative; padding-left: 16px; }
 .card-pt::before { content: "▸"; position: absolute; left: 0; color: var(--dim); }
 
+.label .card { max-width: min(480px, calc(100vw - 24px)); }
+
 @media (max-width: 799px), (max-height: 760px) {
-  html.space main { overflow: hidden auto; scrollbar-width: none; }
+  html.space main { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   html.space .echo { display: none; }
 }
-@media (max-width: 799px) {
-  html.space main { top: auto; left: 12px; right: 12px; width: auto; bottom: 12px; height: 60vh; padding: 64px 24px 24px; box-sizing: border-box; }
+@media (max-width: 799px) and (min-height: 501px) {
+  html.space main { top: auto; left: 12px; right: 12px; width: auto; bottom: 12px; height: 52vh; height: 52dvh; max-height: none; padding: 56px 20px 16px; box-sizing: border-box; }
+  html.space .stats { display: none; }
+  html.space main > .plate:not(.beam, .glass) { position: fixed; inset: auto 12px 12px; height: 52vh; height: 52dvh; }
+  #space {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 96px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 96px), transparent);
+  }
+  html.space:not(.nogpu) body::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(1px 1px at 17px 23px, rgba(214, 236, 228, 0.55), transparent) 0 0 / 89px 97px,
+      radial-gradient(1px 1px at 53px 71px, rgba(190, 214, 230, 0.4), transparent) 0 0 / 151px 139px,
+      radial-gradient(1.5px 1.5px at 101px 37px, rgba(236, 228, 210, 0.6), transparent) 0 0 / 233px 211px,
+      radial-gradient(ellipse 140% 55% at 20% 38%, rgba(24, 86, 96, 0.34), transparent 70%),
+      radial-gradient(ellipse 90% 45% at 88% 55%, rgba(96, 58, 32, 0.22), transparent 70%),
+      radial-gradient(ellipse 120% 60% at 50% 100%, rgba(12, 48, 38, 0.5), transparent 75%),
+      var(--ink);
+  }
+  html.space main > ul > li > a { padding-block: 12px; }
+  html.space main li li a { padding-block: 10px; }
+  html.space main li[data-open] ul { max-height: 320px; padding-bottom: 0; }
+  .term-btn,
+  .kill { display: none; }
+  .label .card-sub,
+  .label .card-pt { display: none; }
   html.space .slab,
   html.space main li ul::after,
   .label .card,
@@ -565,6 +588,30 @@ html.nogpu .comms .bars i { opacity: 0.15; }
   html.space .sys { display: none; }
   .scene-hud { transform: scale(0.7); transform-origin: top left; }
   .scene-hud .telemetry { display: none; }
+}
+
+@media (min-width: 800px) and (min-height: 501px) and (max-height: 760px) {
+  html.space main { height: calc(100vh - 48px); height: calc(100dvh - 48px); }
+  html.space main > .plate:not(.beam, .glass) { position: fixed; inset: 24px 24px auto auto; width: min(384px, calc(100vw - 48px)); height: calc(100vh - 48px); height: calc(100dvh - 48px); }
+  html.space .sys { position: fixed; right: 56px; bottom: 48px; }
+}
+
+@media (max-height: 500px) {
+  html.space main { top: 8px; right: 8px; bottom: 8px; width: min(340px, 46vw); max-height: none; padding: 44px 20px 12px; }
+  html.space main > .plate:not(.beam, .glass) { position: fixed; inset: 8px 8px 8px auto; width: min(340px, 46vw); }
+  html.space h1 { font-size: 22px; }
+  html.space h1::after,
+  html.space .stats,
+  html.space .sys,
+  .scene-hud .telemetry,
+  .lockon .sector,
+  .term-btn,
+  .kill { display: none !important; }
+  html.space main > ul > li > a { padding-block: 10px; }
+  html.space main li li a { padding-block: 8px; }
+  html.space main li[data-open] ul { max-height: 320px; padding-bottom: 0; }
+  .scene-hud { transform: scale(0.6); transform-origin: top left; }
+  .label .card { max-width: min(400px, calc(54vw - 36px)); font-size: 12px; }
 }
 
 @media (min-width: 800px) and (min-height: 761px) {
@@ -594,7 +641,6 @@ html.nogpu .comms .bars i { opacity: 0.15; }
     -webkit-backdrop-filter: blur(12px) saturate(0.7);
     backdrop-filter: blur(12px) saturate(0.7);
   }
-  html.space main li[data-open] ul::before { display: none; }
   html.space main li li a { padding-left: 40px; background-position: 30px 50%; }
   html.space main li li a::before { left: 8px; }
 }
@@ -921,6 +967,17 @@ html.space main > ul > li.arrived > a { animation: decode 0.6s ease-out backward
   text-shadow: -1px 0 rgba(255, 40, 90, 0.45), 1px 0 rgba(40, 200, 255, 0.45);
 }
 .call-foot { display: flex; justify-content: space-between; margin: 12px 4% 0; font-size: 11px; letter-spacing: var(--track); color: var(--dim); }
+.call-foot .touch { display: none; }
+.call-hangup { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.call-hangup:hover { color: var(--hi); }
+@media (hover: none) {
+  .call-foot .keys { display: none; }
+  .call-foot .touch { display: inline; }
+  .call-hangup { padding: 8px 0; }
+}
+@media (max-width: 799px) {
+  .call-foot { flex-direction: column; gap: 4px; }
+}
 .call[data-level="3"] .call-face { background: repeating-linear-gradient(transparent 0 3px, rgba(0, 0, 0, 0.4) 3px 5px), radial-gradient(ellipse at 50% 38%, rgba(255, 70, 60, 0.45), rgba(80, 10, 10, 0.6) 60%, rgba(26, 4, 4, 0.9)); }
 .call[data-level="3"] .call-face-art,
 .call[data-level="3"] .call-meter span { stroke: #ff7a70; }

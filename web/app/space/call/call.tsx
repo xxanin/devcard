@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { call } from "@/app/data/call.config";
@@ -39,6 +39,11 @@ export function Call({ onEnd }: Props) {
     sfx.hangup();
     setTimeout(onEnd, HANGUP_DURATION);
   }, [onEnd]);
+
+  const hangUp = (e: MouseEvent) => {
+    e.stopPropagation();
+    close();
+  };
 
   const advance = useCallback(() => {
     if (phase !== "open") return;
@@ -174,7 +179,13 @@ export function Call({ onEnd }: Props) {
             <span>
               {call.name} · {index + 1}/{lines.length}
             </span>
-            <span>SPACE ▸ NEXT · ESC ▸ HANG UP</span>
+            <span>
+              <span className="keys">SPACE ▸ NEXT · ESC ▸ </span>
+              <span className="touch">TAP ▸ NEXT · </span>
+              <button type="button" className="call-hangup" onClick={hangUp}>
+                HANG UP
+              </button>
+            </span>
           </div>
         </div>
       )}

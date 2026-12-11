@@ -2,6 +2,7 @@ const VISITS = "devcard-visits";
 const SESSION = "devcard-session";
 const FOUND = "devcard-found";
 const VISITED = "devcard-visited";
+const SPACE = "devcard-space";
 
 export function countVisit() {
   let visits = Number(localStorage.getItem(VISITS) || 0);
@@ -12,6 +13,8 @@ export function countVisit() {
   }
   return visits;
 }
+
+export const rememberSpace = (on: boolean) => localStorage.setItem(SPACE, on ? "1" : "0");
 
 export const secretFound = () => localStorage.getItem(FOUND) === "1";
 

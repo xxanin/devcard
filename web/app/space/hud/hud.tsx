@@ -15,6 +15,7 @@ import { hudMode, isTravelling, proximity, signalStrength } from "../utils/signa
 import { brief, frequency, targetName } from "../utils/targets";
 import { BlipShape } from "./blip-shape";
 import { useGpuName } from "./use-gpu-name";
+import { useDragTune } from "./use-drag-tune";
 import { useHudClock } from "./use-hud-clock";
 import { usePointerEnergy } from "./use-pointer-energy";
 
@@ -75,6 +76,7 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
   const target = useRef<HTMLElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
   const freq = useRef<HTMLElement>(null);
+  const dragTune = useDragTune((steps) => (ref as { current: HudApi | null }).current?.freeTune(steps * FREE_TUNE_STEP));
   const status = useRef<HTMLElement>(null);
   const eta = useRef<HTMLElement>(null);
   const drive = useRef<HTMLElement>(null);
@@ -254,7 +256,8 @@ export function Hud({ ref, visits, welcome, onStep, onCall }: Props) {
           </button>
           <div
             className="freq"
-            title="Scroll or Shift + ←/→ to tune"
+            title="Scroll, drag or Shift + ←/→ to tune"
+            {...dragTune}
             onWheel={(e) => {
               e.preventDefault();
               (ref as { current: HudApi | null }).current?.freeTune(e.deltaY < 0 ? FREE_TUNE_STEP : -FREE_TUNE_STEP);

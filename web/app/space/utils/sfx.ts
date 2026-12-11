@@ -1,5 +1,5 @@
 const STORAGE_KEY = "devcard-sfx";
-const FILE_VOLUME = 0.6;
+const FILE_VOLUME = 0.3;
 
 let ctx: AudioContext | null = null;
 let out: GainNode;

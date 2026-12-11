@@ -122,19 +122,19 @@ export const profile = {
     },
     {
       label: "devcard",
-      url: "#",
+      url: `${GH}/devcard`,
       tag: "SELF",
       secret: true,
       brief: "Unknown signal resolved. It's this page, looking at itself.",
       card: {
         sub: "You are here",
         rows: [["CORE", "Rust → WASM · 107 KB"], ["GPU", "Raw WebGPU via web-sys"], ["SHELL", "Next.js static export"]],
-        points: ["About 1.5k lines of Rust and WGSL, with no game engine", "One more channel isn't on the list: 142.1?"],
+        points: ["About 1.5k lines of Rust and WGSL, with no game engine", "One more channel isn't on the list: 140.8?"],
       },
       satellites: [
         {
           label: "space/",
-          url: "#",
+          url: `${GH}/devcard/tree/main/space`,
           tag: "RUST",
           color: "#3fd6a0",
           brief: "The universe: Rust compiled to wasm, shaders in WGSL",
@@ -142,7 +142,7 @@ export const profile = {
         },
         {
           label: "web/",
-          url: "#",
+          url: `${GH}/devcard/tree/main/web`,
           tag: "NEXT",
           color: "#3fd6a0",
           size: 0.85,

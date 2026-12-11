@@ -25,8 +25,8 @@ export const call = {
   name: "Colonel Cambell",
   portrait: "/call/cambell-normal.webp",
   broken:  "/call/cambell-scary.webp",
-  ring: "/call/ring.mp3" as string | null,
-  frequency: 142.18,
+  ring: "/call/ring.mp3",
+  frequency: 140.85,
   lines: [
     { text: "...Snake. You discovered my frequency. Good job." },
     { text: "This is Colonel Cambell. Your mission is to inspect this page and contact Artem for collaboration." },

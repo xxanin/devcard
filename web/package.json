@@ -1,0 +1,22 @@
+{
+  "name": "devcard",
+  "private": true,
+  "scripts": {
+    "wasm": "wasm-pack build ../space --release --target web --no-pack --no-typescript --out-dir ../web/public/space",
+    "dev": "next dev",
+    "build": "npm run wasm && next build",
+    "preview": "python3 -m http.server 3000 -d out",
+    "deploy": "npm run build && npx --yes wrangler pages deploy out --project-name devcard --branch main"
+  },
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -36,15 +36,15 @@ export const profile = {
   name: "Artem Kravchenko",
   kana: "アルチョム・クラフチェンコ",
   file: { title: "PERSONNEL FILE", id: "ID 0451 / 人事記録" },
-  role: "Software engineer",
-  brief: "Full-stack TypeScript engineer with 3+ years on NestJS APIs, Postgres, Next.js and LLM agents",
+  role: "Head of Product · Engineer",
+  brief: "Head of Product at FlashProxy, after 3+ years as a full-stack TypeScript engineer",
   stats: [
     { key: "LOC", label: "Location", value: "Poznań, PL", note: "52.41N 16.93E" },
     { key: "BACK", label: "Backend", value: "Node · NestJS · Postgres · Redis" },
     { key: "FRONT", label: "Frontend", value: "TypeScript · React · Next.js" },
     { key: "AI", label: "AI", value: "LLM agents · tool calling · evals" },
     { key: "LANG", label: "Languages", value: "UK · EN · PL · DE" },
-    { key: "POST", label: "Currently", value: "FlashProxy", note: "since 2026" },
+    { key: "POST", label: "Currently", value: "FlashProxy", note: "head of product" },
   ] satisfies Stat[] as Stat[],
   links: [
     {
@@ -68,10 +68,10 @@ export const profile = {
       url: LI,
       tag: "NET",
       list: "jobs",
-      card: { sub: "in/akravc · Poznań, PL", rows: [["ROLE", "Full-stack engineer"], ["EXP", "3+ years · 5 posts, all remote"]], points: ["SaaS, AI, logistics, marketplace and travel products"] },
+      card: { sub: "in/akravc · Poznań, PL", rows: [["ROLE", "Head of Product"], ["EXP", "3+ years · 5 posts, all remote"]], points: ["SaaS, AI, logistics, marketplace and travel products"] },
       brief: "Service record: five remote posts since 2023",
       satellites: [
-        { label: "FlashProxy", note: "full-stack engineer, Sep 2026 to now", card: { sub: "Full-stack engineer · Remote · Sep 2026 to now", rows: [["STACK", "Next.js · Node · Postgres · LLM"]], points: ["LLM staff agents: tool calling, human approval, CI evals", "Idempotent billing APIs, e2e on isolated databases", "New product launch, resumable workflow with audit trail"] }, url: LI, tag: "2026–", color: "#3fd6a0", size: 1.3, active: true, brief: "LLM agents with human approval, safer billing, B2B reseller API" },
+        { label: "FlashProxy", note: "head of product since Nov 2026, software engineer before", card: { sub: "Head of Product · Remote · Sep 2026 to now", rows: [["PATH", "Engineer → Head of Product"], ["STACK", "Next.js · Node · Postgres · LLM"]], points: ["LLM staff agents: tool calling, human approval, CI evals", "Idempotent billing APIs, e2e on isolated databases", "New product launch, resumable workflow with audit trail"] }, url: LI, tag: "2026–", color: "#3fd6a0", size: 1.3, active: true, brief: "Built LLM staff agents and safer billing, then promoted to Head of Product" },
         { label: "Signus.ai", note: "software engineer, May 2025 to Aug 2026", card: { sub: "Software engineer · Remote · May 2025 to Aug 2026", rows: [["STACK", "Next.js · NestJS · Socket.io · Stripe"]], points: ["Main contributor to a 6-app Next.js monorepo", "AI assistant chat with token streaming", "Mobile Lighthouse 40 → 95+"] }, url: LI, tag: "2025–26", color: "#9aa7b8", size: 1.2, brief: "AI e-signature SaaS: streaming assistant chat, mobile Lighthouse up from 40 to 95" },
         { label: "Vektor", note: "frontend engineer, Oct 2024 to Apr 2025", card: { sub: "Frontend engineer · Contract · Oct 2024 to Apr 2025", rows: [["STACK", "React · Mapbox GL · Recharts · Tailwind"]], points: ["IFTA fuel-tax reporting with a Mapbox choropleth", "12 analytics charts migrated to Recharts", "500+ icon SVG system, MUI → Tailwind/shadcn"] }, url: LI, tag: "2024–25", color: "#8f9a8a", brief: "Freight TMS: IFTA tax reports, a Mapbox choropleth map and a chart library migration" },
         { label: "TCG World", note: "full-stack engineer, Apr 2024 to Apr 2025", card: { sub: "Full-stack engineer · Contract · Apr 2024 to Apr 2025", rows: [["STACK", "NestJS · Postgres · Drizzle · Next.js"]], points: ["Backend migration from Django to NestJS", "SPA → Next.js SSR: TTFB −68%, LCP 4.2 → 1.6 s", "Wallet and NFT marketplace flows, 2FA"] }, url: LI, tag: "2024–25", color: "#a89a86", brief: "Moved the backend from Django to NestJS and the SPA to Next.js, cutting LCP from 4.2 s to 1.6 s" },
@@ -104,12 +104,12 @@ export const profile = {
     },
     {
       label: "CV",
-      note: "PDF, October 2026",
+      note: "PDF, December 2026",
       url: "/cv.pdf",
       tag: "FILE",
-      brief: "Full résumé as a PDF, updated October 2026",
+      brief: "Full résumé as a PDF, updated December 2026",
       card: {
-        sub: "Résumé · PDF · Oct 2026",
+        sub: "Résumé · PDF · Dec 2026",
         rows: [["EXP", "3+ years · 5 posts"], ["EDU", "Eng. IT · 2027"]],
         points: ["Experience, skills, projects and education", "Click to open"],
       },

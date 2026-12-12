@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { ENGINE_URL, FONT_URLS, STYLESHEET_URL, WASM_URL } from "./space/utils/engine-loader";
 
 const TITLE = "Artem Kravchenko";
-const DESCRIPTION = "Artem Kravchenko, full-stack TypeScript engineer in Poznań. Links, projects and CV.";
+const DESCRIPTION = "Artem Kravchenko, Head of Product at FlashProxy and full-stack TypeScript engineer in Poznań. Links, projects and CV.";
 const SITE = "https://devcard.pages.dev";
 const SHARE_IMAGE = { url: "/og.jpg", width: 1200, height: 630, alt: "Artem Kravchenko's devcard: a HUD panel over a planet in space" };
 const CONNECT_TIMEOUT = 8000;

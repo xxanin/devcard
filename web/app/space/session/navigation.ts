@@ -6,6 +6,7 @@ import type { HudApi } from "../hud/hud";
 import type { Space } from "../utils/engine-loader";
 import { writeHash } from "../utils/deep-link";
 import { openUrl } from "../utils/open-url";
+import { discAt } from "../utils/scene-hit";
 import { sfx } from "../utils/sfx";
 import { rememberSecretFound, rememberVisited, visitedLinks } from "../utils/storage";
 import { FREE_TUNE_STEP, HOME, labels, OPEN_LINKS, SECRET_LINK, sameTarget, satelliteAt, tuningOrder, type Target } from "../utils/targets";
@@ -52,6 +53,8 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
   let tuned = false;
   let peek: Target | null = null;
   let peekedLabel: Element | null = null;
+  let pointer: { x: number; y: number } | null = null;
+  let sceneHover: Target | null = null;
 
   const labelOnScreen = (target: Target) => {
     const k = labels.findIndex((label) => label.link === target.link && label.moon === target.moon);
@@ -188,6 +191,24 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
     mark();
   };
 
+  const onScenePointer = (e: PointerEvent) => {
+    pointer = isTouch(e) ? null : { x: e.clientX, y: e.clientY };
+  };
+
+  const onSceneLeave = () => {
+    pointer = null;
+    sceneHover = null;
+    canvas.style.cursor = "";
+  };
+
+  const trackScene = () => {
+    const hit = pointer ? discAt(state.discs, pointer.x, pointer.y) : null;
+    if (hit?.link === sceneHover?.link && hit?.moon === sceneHover?.moon) return;
+    sceneHover = hit;
+    canvas.style.cursor = hit ? "pointer" : "";
+    setPeek(hit);
+  };
+
   const copyToClipboard = (text: string) => {
     navigator.clipboard?.writeText(text).then(
       () => hud.current?.say(`Copied ${text} to clipboard`),
@@ -214,7 +235,11 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
       return;
     }
     if (el?.closest(".labels")) pin(target);
-    else if (e.target === canvas) goHome();
+    else if (e.target === canvas) {
+      const hit = discAt(state.discs, e.clientX, e.clientY);
+      if (hit) pin(hit);
+      else goHome();
+    }
   };
 
   const moveListFocus = (down: boolean) => {
@@ -256,11 +281,16 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerover", onTrack);
     list.addEventListener("pointerleave", onLeaveList);
+    canvas.addEventListener("pointermove", onScenePointer);
+    canvas.addEventListener("pointerleave", onSceneLeave);
   };
 
   const detach = () => {
     document.removeEventListener("pointerover", onTrack);
     list.removeEventListener("pointerleave", onLeaveList);
+    canvas.removeEventListener("pointermove", onScenePointer);
+    canvas.removeEventListener("pointerleave", onSceneLeave);
+    canvas.style.cursor = "";
     for (const row of rows) {
       delete row.dataset.active;
       row.removeAttribute("data-open");
@@ -273,5 +303,5 @@ export function createNavigation({ space, canvas, panel, labelEls, state, hud, f
     document.removeEventListener("keydown", onKey);
   };
 
-  return { attach, detach, tune, markLabels, warp: (link: number, moon: number) => pin({ link, moon }) };
+  return { attach, detach, tune, markLabels, trackScene, warp: (link: number, moon: number) => pin({ link, moon }) };
 }

@@ -1,8 +1,8 @@
-const LABEL_STRIDE = 3;
+const LABEL_STRIDE = 4;
 const BLIP_STRIDE = 3;
 const TELEMETRY_LENGTH = 8;
 
-export type LabelSample = { x: number; y: number; alpha: number };
+export type LabelSample = { x: number; y: number; alpha: number; radius: number };
 export type Blip = { x: number; y: number; kind: number };
 export type Telemetry = {
   speed: number;
@@ -19,7 +19,7 @@ export function frameBuffer(labelCount: number, blipCount: number) {
 
 export function readLabel(out: Float64Array, k: number): LabelSample {
   const at = k * LABEL_STRIDE;
-  return { x: out[at], y: out[at + 1], alpha: out[at + 2] };
+  return { x: out[at], y: out[at + 1], alpha: out[at + 2], radius: out[at + 3] };
 }
 
 export function readTelemetry(out: Float64Array, labelCount: number): Telemetry {

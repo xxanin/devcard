@@ -6,8 +6,9 @@ import { box, cardBox, connectorStyle, overlap, placeCard, type Box } from "../u
 import { frameBuffer, readBlip, readLabel, readTelemetry, type LabelSample, type Telemetry } from "../utils/engine-frame";
 import type { Space } from "../utils/engine-loader";
 import { aimedLink, DY_EASING, lockedLink, RING_SCALE, SECTOR_MAX_WIDTH, sectorPlace, sectorShift, type SectorPlace } from "../utils/sector-placement";
+import type { Disc } from "../utils/scene-hit";
 import { nudgeTags, tagBox, type TagSample } from "../utils/tag-layout";
-import { labels } from "../utils/targets";
+import { labels, type Label } from "../utils/targets";
 import type { SessionState } from "./session-state";
 
 const SIDE_PANEL_QUERY = "(min-width: 800px), (max-height: 500px)";
@@ -22,6 +23,7 @@ const NUDGE_EASING = 0.3;
 const ON_PRIORITY = 2;
 const PLANET_PRIORITY = 1;
 const NO_LOCK = -2;
+const GALAXY_HIT_SCALE = 0.6;
 
 type Deps = {
   space: Space;
@@ -32,6 +34,7 @@ type Deps = {
   hud: RefObject<HudApi | null>;
   state: SessionState;
   onLabelsShown(): void;
+  onFrame(): void;
   onLost(): void;
 };
 
@@ -39,7 +42,7 @@ type Size = { width: number; height: number };
 
 const sizeOf = (el: HTMLElement): Size => ({ width: el.offsetWidth, height: el.offsetHeight });
 
-export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, state, onLabelsShown, onLost }: Deps) {
+export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, state, onLabelsShown, onFrame, onLost }: Deps) {
   const list = panel.querySelector<HTMLElement>(":scope > ul")!;
   const out = frameBuffer(labels.length, space.blip_count());
   const cardSpots = new Map<number, string>();
@@ -157,10 +160,12 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
       return obstacles;
     };
     let shownChanged = false;
+    const discs: Disc[] = [];
     labels.forEach((label, k) => {
       const el = labelEls[k];
       const sample = samples[k];
       const alpha = hiddenBehind(k, sample, covers) ? 0 : sample.alpha;
+      if (alpha > VISIBLE_ALPHA) discs.push(discOf(label, sample));
       if (!el || (alpha === 0 && state.shown[k] === 0)) return;
       el.style.transform = `translate3d(${Math.round(sample.x)}px,${Math.round(sample.y)}px,0)`;
       tags[k]?.style.setProperty("translate", `${Math.round(nudges[k].dx)}px ${Math.round(nudges[k].dy)}px`);
@@ -173,7 +178,13 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
       if ((alpha === 0) !== (state.shown[k] === 0)) shownChanged = true;
       state.shown[k] = alpha;
     });
+    state.discs = discs;
     if (shownChanged) onLabelsShown();
+  };
+
+  const addPlanetDisc = (telemetry: Telemetry) => {
+    const { x, y, radius } = telemetry.planet;
+    if (radius > 0 && state.current.link >= 0) state.discs.push({ target: { link: state.current.link, moon: -1 }, x, y, radius });
   };
 
   const rightLimit = () => openFlyout()?.getBoundingClientRect().left ?? panelRect.left;
@@ -251,6 +262,8 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
     const telemetry = readTelemetry(out, labels.length);
     hud.current?.update(now, { telemetry, blip: (i) => readBlip(out, labels.length, i) });
     layoutLock(telemetry);
+    addPlanetDisc(telemetry);
+    onFrame();
   };
 
   const start = () => {
@@ -269,4 +282,9 @@ export function createFrameLoop({ space, canvas, panel, labelEls, ring, hud, sta
 
 function rectOf(b: Box) {
   return { left: b.l, top: b.t, right: b.r, bottom: b.b };
+}
+
+function discOf(label: Label, sample: LabelSample): Disc {
+  const radius = label.moon < 0 ? sample.radius * GALAXY_HIT_SCALE : sample.radius;
+  return { target: { link: label.link, moon: label.moon }, x: sample.x, y: sample.y, radius };
 }

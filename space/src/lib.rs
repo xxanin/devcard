@@ -47,7 +47,7 @@ const BLIP_PLANET: f64 = 2.0;
 const BLIP_MOON: f64 = 3.0;
 const BLIP_FOCUSED: f64 = 4.0;
 const BLIP_HIDDEN: f64 = -1.0;
-const LABEL_STRIDE: usize = 3;
+const LABEL_STRIDE: usize = 4;
 const BLIP_STRIDE: usize = 3;
 const TELEMETRY_LENGTH: usize = 8;
 
@@ -231,9 +231,9 @@ impl Space {
         self.gpu.is_lost()
     }
 
-    /// Fills `out` with (x, y, alpha) per galaxy, then per moon, then 8 telemetry values:
-    /// speed, range to target, flight time left, warp, radar cone half-angle, and the focused
-    /// planet's screen x, y and radius (all 0 when no planet is focused),
+    /// Fills `out` with (x, y, alpha, screen radius) per galaxy, then per moon, then 8 telemetry
+    /// values: speed, range to target, flight time left, warp, radar cone half-angle, and the
+    /// focused link's planet screen x, y and radius (all 0 when no link is focused),
     /// then (x, y, kind) radar blips per galaxy, sun, planet and moon.
     pub fn frame(&mut self, now_ms: f64, out: &mut [f64]) -> Result<(), JsValue> {
         let now = now_ms / 1000.0;
@@ -490,7 +490,6 @@ impl Space {
         let Some(s) = usize::try_from(self.focus.link)
             .ok()
             .and_then(|i| self.scene.systems.get(i))
-            .filter(|_| self.focus.moon < 0)
         else {
             return NO_DISC;
         };
@@ -549,17 +548,18 @@ impl Space {
     fn write_labels(&self, view: &View, t: f64, exposure: f64, out: &mut [f64]) -> usize {
         let steady = exposure * (1.0 - self.warp).powi(2);
         let mut written = 0;
-        let mut put = |p: Option<(f64, f64)>, alpha: f64| {
+        let mut put = |p: Option<(f64, f64)>, alpha: f64, radius: f64| {
             if let Some(slot) = out.get_mut(written..written + LABEL_STRIDE) {
                 let (x, y) = p.unwrap_or_default();
-                slot.copy_from_slice(&[x, y, if p.is_some() { alpha } else { 0.0 }]);
+                let alpha = if p.is_some() { alpha } else { 0.0 };
+                slot.copy_from_slice(&[x, y, alpha, radius]);
                 written += LABEL_STRIDE;
             }
         };
         for (s, &hidden) in self.scene.systems.iter().zip(&self.hidden) {
             let g = &s.galaxy;
             if hidden {
-                put(None, 0.0);
+                put(None, 0.0, 0.0);
                 continue;
             }
             let dist = (g.center - self.pos).len();
@@ -570,7 +570,7 @@ impl Space {
                 g.radius * GALAXY_LABEL_OUTSIDE,
                 dist,
             ) * smoothstep(GALAXY_LABEL_MIN_PX, GALAXY_LABEL_FULL_PX, px);
-            put(self.project(view, g.center), alpha * steady);
+            put(self.project(view, g.center), alpha * steady, px);
         }
         for (i, s) in self.scene.systems.iter().enumerate() {
             let near = smoothstep(
@@ -584,7 +584,10 @@ impl Space {
                 0.0
             };
             for m in 0..s.moons.len() {
-                put(self.project(view, s.moon_pos(m, t)), own);
+                let pos = s.moon_pos(m, t);
+                let z = (pos - self.pos).dot(view.fwd).max(NEAR_CLIP);
+                let px = s.moons[m].radius * view.fy * self.css.1 * 0.5 / z;
+                put(self.project(view, pos), own, px);
             }
         }
         written

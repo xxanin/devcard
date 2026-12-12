@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import { profile } from "@/app/data/profile";
 import { SpaceMode } from "@/app/space/space-mode";
+import { newTabProps } from "@/app/space/utils/open-url";
 import { frequency } from "@/app/space/utils/targets";
 
 export default function Page() {
@@ -25,7 +26,7 @@ export default function Page() {
       <ul data-count={profile.links.filter((link) => !link.secret).length}>
         {profile.links.map((link, i) => (
           <li key={link.label} data-link={i} hidden={link.secret} style={{ "--n": i } as CSSProperties}>
-            <a href={link.url} data-tag={link.tag} data-freq={frequency(i, -1).toFixed(2)}>
+            <a href={link.url} {...newTabProps(link.url)} data-tag={link.tag} data-freq={frequency(i, -1).toFixed(2)}>
               {link.label}
             </a>
             {link.note && <span className="plain"> - {link.note}</span>}
@@ -41,7 +42,7 @@ export default function Page() {
                     hidden={!!sat.copy}
                     style={{ "--i": j } as CSSProperties}
                   >
-                    <a href={sat.url} data-tag={sat.tag} data-freq={frequency(i, j).toFixed(2)} style={{ "--c": sat.color } as CSSProperties}>
+                    <a href={sat.url} {...newTabProps(sat.url)} data-tag={sat.tag} data-freq={frequency(i, j).toFixed(2)} style={{ "--c": sat.color } as CSSProperties}>
                       {sat.label}
                     </a>
                     {sat.note && <span className="plain"> - {sat.note}</span>}

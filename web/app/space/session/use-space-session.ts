@@ -31,7 +31,7 @@ export function useSpaceSession({ active, generation, space, canvas, labelEls, r
     const panel = document.querySelector("main")!;
     const state = createSessionState();
     const navigation = createNavigation({ space: engine, canvas: surface, panel, labelEls: labelEls.current, state, hud, found, openTerminal });
-    const loop = createFrameLoop({ space: engine, canvas: surface, panel, labelEls: labelEls.current, ring: ring.current, hud, state, onLabelsShown: navigation.markLabels, onLost });
+    const loop = createFrameLoop({ space: engine, canvas: surface, panel, labelEls: labelEls.current, ring: ring.current, hud, state, onLabelsShown: navigation.markLabels, onFrame: navigation.trackScene, onLost });
     stepper.current = navigation.tune;
     terminalApi.current = {
       warp: navigation.warp,
